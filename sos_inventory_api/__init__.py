@@ -10,6 +10,7 @@ from .exceptions import (
     ThrottleLimitExceeded,
 )
 from .models import ListResponse, Reference
+from .recursive_build import collect_builds_for_item, execute_builds
 
 __all__ = [
     "SOSInventoryClient",
@@ -22,4 +23,6 @@ __all__ = [
     "OptimisticLockError",
     "Reference",
     "ListResponse",
+    "collect_builds_for_item",
+    "execute_builds",
 ]
