@@ -13,14 +13,15 @@ API_BASE_URL = "https://api.sosinventory.com/api/v2"
 MIN_REQUEST_INTERVAL = 0.5  # 500ms between requests
 THROTTLE_MAX_RETRIES = 3
 THROTTLE_BACKOFF_BASE = 1.0  # 1s, 2s, 4s
+DEFAULT_TIMEOUT = 120.0  # seconds; some SOS API operations (e.g. DELETE) can be slow
 
 
 class RateLimitedTransport:
     """HTTP transport with rate limiting, throttle retry, and auto token refresh."""
 
-    def __init__(self, auth: AuthProvider) -> None:
+    def __init__(self, auth: AuthProvider, timeout: float = DEFAULT_TIMEOUT) -> None:
         self._auth = auth
-        self._client = httpx.Client(base_url=API_BASE_URL, timeout=30.0)
+        self._client = httpx.Client(base_url=API_BASE_URL, timeout=timeout)
         self._lock = threading.Lock()
         self._last_request_time = 0.0
 

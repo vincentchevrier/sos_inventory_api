@@ -131,6 +131,7 @@ class SOSInventoryClient:
         refresh_token: str,
         expires_in: int = 7775999,
         on_token_refresh: Optional[Callable[[str, str, int], None]] = None,
+        timeout: float = 120.0,
     ) -> None:
         self._auth = AuthProvider(
             client_id=client_id,
@@ -140,7 +141,7 @@ class SOSInventoryClient:
             expires_in=expires_in,
             on_token_refresh=on_token_refresh,
         )
-        self._transport = RateLimitedTransport(self._auth)
+        self._transport = RateLimitedTransport(self._auth, timeout=timeout)
 
         # Create transaction endpoints
         for attr_name, api_path in _TRANSACTION_ENDPOINTS.items():
