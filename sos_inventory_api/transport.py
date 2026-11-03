@@ -87,6 +87,31 @@ class RateLimitedTransport:
         # Should not reach here, but satisfy type checker
         raise ThrottleLimitExceeded("Throttle limit exceeded after retries")  # pragma: no cover
 
+    def request_raw(
+        self,
+        method: str,
+        path: str,
+        params: Optional[dict[str, Any]] = None,
+    ) -> httpx.Response:
+        """Make a rate-limited, authenticated request and return the raw response.
+
+        For endpoints that return a file instead of JSON (e.g. ``document/{id}/download``).
+        Same rate limiting and 401 refresh-and-retry as :meth:`request`.
+        """
+        self._enforce_rate_limit()
+        headers = {"Authorization": f"Bearer {self._auth.get_access_token()}"}
+        resp = self._client.request(method, path, params=params, headers=headers)
+        if resp.status_code == 401:
+            self._auth.refresh()
+            headers = {"Authorization": f"Bearer {self._auth.get_access_token()}"}
+            self._enforce_rate_limit()
+            resp = self._client.request(method, path, params=params, headers=headers)
+            if resp.status_code == 401:
+                raise AuthenticationError("Authentication failed after token refresh")
+        if resp.status_code != 200:
+            raise APIError(message=resp.text, status="http_error", status_code=resp.status_code)
+        return resp
+
     def close(self) -> None:
         """Close the underlying HTTP client."""
         self._client.close()

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Any, Generator, Optional
+import re
+from typing import Any, Generator, NamedTuple, Optional
 
 from .models import ListResponse
 from .transport import RateLimitedTransport
@@ -87,3 +88,50 @@ class ItemEndpoint(CrudEndpoint):
             "GET", f"{self._endpoint_name}/{item_id}/bom"
         )
         return result
+
+
+class DownloadedDocument(NamedTuple):
+    file_name: str
+    content: bytes
+    content_type: str
+
+
+class DocumentEndpoint(ReadOnlyEndpoint):
+    """Documents (file attachments) on SOS transactions, customers and vendors.
+
+    Not in SOS's published v2 API reference (checked 2026-11-03), but served by
+    ``api.sosinventory.com/api/v2`` with the normal OAuth token:
+
+    - ``GET document`` lists every document. Each record has ``id``, ``fileName``,
+      ``description``, ``uploadedDate`` and ``lines``: the records it is attached to,
+      each ``{"type": "item receipt" | "purchase order" | "sales order" | "invoice" |
+      "vendor" | "customer" | ..., "id", "refNumber", "displayName", "date", "memo"}``.
+      Query filters such as ``transactionId`` or ``updatedsince`` are ignored: it
+      always returns everything (use :meth:`for_transaction` to filter).
+    - ``GET document/{id}`` returns one document.
+    - ``GET document/{id}/download`` returns the file itself.
+
+    Transaction records (e.g. ``itemreceipt/{id}``) have a ``documents`` field, but it
+    comes back ``null`` for OAuth API clients; only SOS's own web app gets it filled.
+    """
+
+    def for_transaction(self, transaction_type: str, transaction_id: int) -> list[dict[str, Any]]:
+        """Documents attached to one record, e.g. ``("item receipt", 137)``.
+
+        ``transaction_type`` is the lower-case name SOS uses in ``lines[].type``.
+        Reads the whole document list (the server ignores filters).
+        """
+        return [
+            doc for doc in self.list_all()
+            if any(line.get("type") == transaction_type and line.get("id") == transaction_id
+                   for line in doc.get("lines") or [])
+        ]
+
+    def download(self, document_id: int) -> DownloadedDocument:
+        """Download a document's file (``GET document/{id}/download``)."""
+        resp = self._transport.request_raw("GET", f"{self._endpoint_name}/{document_id}/download")
+        disposition = resp.headers.get("content-disposition", "")
+        match = re.search(r'filename="?([^";]+)"?', disposition)
+        file_name = match.group(1) if match else f"document-{document_id}"
+        content_type = resp.headers.get("content-type", "application/octet-stream").split(";")[0]
+        return DownloadedDocument(file_name, resp.content, content_type)

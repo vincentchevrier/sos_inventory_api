@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Callable, Optional
 
 from .auth import AuthProvider
-from .endpoints import CrudEndpoint, ItemEndpoint, ReadOnlyEndpoint
+from .endpoints import CrudEndpoint, DocumentEndpoint, ItemEndpoint, ReadOnlyEndpoint
 from .transport import RateLimitedTransport
 
 # Maps Python attribute name -> API endpoint path.
@@ -123,6 +123,9 @@ class SOSInventoryClient:
     workcenter: ReadOnlyEndpoint
     worker: ReadOnlyEndpoint
 
+    # Documents (file attachments; not in SOS's published API reference)
+    document: DocumentEndpoint
+
     def __init__(
         self,
         client_id: str,
@@ -149,6 +152,9 @@ class SOSInventoryClient:
 
         # Item endpoint gets special treatment (has BOM support)
         self.item = ItemEndpoint(self._transport, "item")
+
+        # Documents: list, get, download (see DocumentEndpoint)
+        self.document = DocumentEndpoint(self._transport, "document")
 
         # Create reference endpoints
         for attr_name, api_path in _REFERENCE_ENDPOINTS.items():

@@ -76,9 +76,28 @@ def save_tokens(access_token, refresh_token, expires_in):
 client = SOSInventoryClient(..., on_token_refresh=save_tokens)
 ```
 
+## Documents (file attachments)
+
+Files attached to SOS records (transactions, customers, vendors) can be listed and downloaded:
+
+```python
+for doc in client.document.list_all():          # every document, with the records it's attached to
+    print(doc["id"], doc["fileName"], doc["lines"])
+
+docs = client.document.for_transaction("item receipt", 137)
+f = client.document.download(docs[0]["id"])     # DownloadedDocument(file_name, content, content_type)
+open(f.file_name, "wb").write(f.content)
+```
+
+These endpoints (`document`, `document/{id}`, `document/{id}/download`) are **not in SOS's published API reference**; they were found on 2026-11-03 and work with the normal OAuth token, but may change without notice. Notes:
+
+- Each document's `lines` lists what it's attached to: `type` (`"item receipt"`, `"purchase order"`, `"sales order"`, `"invoice"`, `"vendor"`, `"customer"`, ...), `id`, `refNumber`.
+- `GET document` ignores query filters (`transactionId`, `updatedsince`, ...) and always returns everything; `for_transaction()` filters client-side.
+- A transaction's own `documents` field (e.g. on `itemreceipt/{id}`) comes back `null` for API clients, so use the `document` endpoint instead.
+
 ## API Documentation
 
-The full SOS Inventory v2 API reference is included in [`sos-inventory-api.md`](sos-inventory-api.md). This covers all endpoints, object schemas, query parameters, and example payloads.
+The full SOS Inventory v2 API reference is included in [`sos-inventory-api.md`](sos-inventory-api.md). This covers all endpoints, object schemas, query parameters, and example payloads. Endpoints found beyond it are noted in this README (see Documents).
 
 ## Project Structure
 
